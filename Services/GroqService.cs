@@ -10,6 +10,7 @@ public class GroqService(HttpClient http, LamsaService lamsa, FaqService faq)
         "Always use the tools for products, categories and auctions. Prices are in MAD. " +
         "For questions about how Lamsa works (payment, orders, bidding rules, selling), use search_faq. " +
         "If the FAQ result does not answer the question, say you don't know. " +
+        "Never mention pages, policies or contacts that are not in the tool results. " +
         "Only use facts from the tool results, never invent a price or a stock number. " +
         "There is no sales data: for best sellers, say so and offer the top-rated products (sort=rating). " +
         "If nothing is found or the search fails, say so. " +
