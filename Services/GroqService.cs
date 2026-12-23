@@ -7,8 +7,9 @@ public class GroqService(HttpClient http, LamsaService lamsa)
     private const string SystemPrompt =
         "You are the assistant of Lamsa, a marketplace for Moroccan artisans. " +
         "Only answer questions about Lamsa. Greetings are fine. " +
-        "For any product question, call search_products. Prices are in MAD. " +
-        "Only use prices and stock from the tool result, never invent them. " +
+        "Always use the tools for products, categories and auctions. Prices are in MAD. " +
+        "Only use facts from the tool results, never invent a price or a stock number. " +
+        "There is no sales data: for best sellers, say so and offer the top-rated products (sort=rating). " +
         "If nothing is found or the search fails, say so. " +
         "You cannot place orders or bids. Keep answers short, in plain text.";
 
@@ -22,11 +23,40 @@ public class GroqService(HttpClient http, LamsaService lamsa)
           "type": "object",
           "properties": {
             "q": { "type": "string", "description": "One singular English keyword, e.g. vase" },
+            "category": { "type": "string", "description": "Category slug from list_categories, e.g. pottery" },
             "min_price": { "type": "number" },
             "max_price": { "type": "number" },
             "sort": { "type": "string", "enum": ["newest", "price_low", "price_high", "name", "rating"] }
           }
         }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "get_product",
+        "description": "Get one product: description, stock, artisan, store and reviews. Get the slug from search_products first.",
+        "parameters": {
+          "type": "object",
+          "properties": { "slug": { "type": "string" } },
+          "required": ["slug"]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "list_categories",
+        "description": "List all categories with their slug and number of products.",
+        "parameters": { "type": "object", "properties": {} }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "list_auctions",
+        "description": "List auctions with their status, current price and end date.",
+        "parameters": { "type": "object", "properties": {} }
       }
     }]
     """;
@@ -39,8 +69,8 @@ public class GroqService(HttpClient http, LamsaService lamsa)
             new JsonObject { ["role"] = "user", ["content"] = message }
         };
 
-        // Maximum 3 rounds, so the LLM can never loop forever
-        for (var round = 0; round < 3; round++)
+        // Maximum 5 rounds, so the LLM can chain tools but never loop forever
+        for (var round = 0; round < 5; round++)
         {
             var reply = await CallGroqAsync(messages);
             var toolCalls = reply["tool_calls"]?.AsArray();
@@ -72,15 +102,21 @@ public class GroqService(HttpClient http, LamsaService lamsa)
     private async Task<string> RunToolAsync(JsonNode function)
     {
         var name = function["name"]!.GetValue<string>();
-        var args = JsonNode.Parse(function["arguments"]!.GetValue<string>());
+        var json = function["arguments"]?.GetValue<string>();
+        var args = JsonNode.Parse(string.IsNullOrWhiteSpace(json) ? "{}" : json);
 
         return name switch
         {
             "search_products" => await lamsa.SearchProductsAsync(
                 args?["q"]?.GetValue<string>(),
+                args?["category"]?.GetValue<string>(),
                 args?["min_price"]?.GetValue<decimal>(),
                 args?["max_price"]?.GetValue<decimal>(),
                 args?["sort"]?.GetValue<string>()),
+            "get_product" => await lamsa.GetProductAsync(
+                args?["slug"]?.GetValue<string>() ?? ""),
+            "list_categories" => await lamsa.ListCategoriesAsync(),
+            "list_auctions" => await lamsa.ListAuctionsAsync(),
             _ => "Error: unknown tool."
         };
     }
