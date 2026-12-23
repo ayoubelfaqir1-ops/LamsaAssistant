@@ -1,0 +1,11 @@
+@LamsaAssistant_HostAddress = http://localhost:5062
+
+GET {{LamsaAssistant_HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+
+GET {{LamsaAssistant_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
