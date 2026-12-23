@@ -21,6 +21,18 @@ builder.Services.AddHttpClient<LamsaAssistant.Services.LamsaService>(client =>
     client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
 });
 
+var geminiKey = builder.Configuration["Gemini:ApiKey"]
+    ?? throw new InvalidOperationException("Gemini:ApiKey is missing");
+
+builder.Services.AddHttpClient("gemini", client =>
+{
+    client.BaseAddress = new Uri("https://generativelanguage.googleapis.com/v1beta/");
+    client.DefaultRequestHeaders.Add("x-goog-api-key", geminiKey);
+});
+
+// One shared instance, so the FAQ vectors are calculated only once
+builder.Services.AddSingleton<LamsaAssistant.Services.FaqService>();
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.

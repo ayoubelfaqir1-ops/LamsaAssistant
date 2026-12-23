@@ -2,12 +2,14 @@ using System.Text.Json.Nodes;
 
 namespace LamsaAssistant.Services;
 
-public class GroqService(HttpClient http, LamsaService lamsa)
+public class GroqService(HttpClient http, LamsaService lamsa, FaqService faq)
 {
     private const string SystemPrompt =
         "You are the assistant of Lamsa, a marketplace for Moroccan artisans. " +
         "Only answer questions about Lamsa. Greetings are fine. " +
         "Always use the tools for products, categories and auctions. Prices are in MAD. " +
+        "For questions about how Lamsa works (payment, orders, bidding rules, selling), use search_faq. " +
+        "If the FAQ result does not answer the question, say you don't know. " +
         "Only use facts from the tool results, never invent a price or a stock number. " +
         "There is no sales data: for best sellers, say so and offer the top-rated products (sort=rating). " +
         "If nothing is found or the search fails, say so. " +
@@ -57,6 +59,20 @@ public class GroqService(HttpClient http, LamsaService lamsa)
         "name": "list_auctions",
         "description": "List auctions with their status, current price and end date.",
         "parameters": { "type": "object", "properties": {} }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "search_faq",
+        "description": "Search the Lamsa FAQ: payment, order status, cancellation, bidding rules, selling.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "question": { "type": "string", "description": "The user's question, in English" }
+          },
+          "required": ["question"]
+        }
       }
     }]
     """;
@@ -117,6 +133,8 @@ public class GroqService(HttpClient http, LamsaService lamsa)
                 args?["slug"]?.GetValue<string>() ?? ""),
             "list_categories" => await lamsa.ListCategoriesAsync(),
             "list_auctions" => await lamsa.ListAuctionsAsync(),
+            "search_faq" => await faq.SearchAsync(
+                args?["question"]?.GetValue<string>() ?? ""),
             _ => "Error: unknown tool."
         };
     }
